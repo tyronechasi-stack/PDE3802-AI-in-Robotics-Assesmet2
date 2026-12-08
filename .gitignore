@@ -1,13 +1,9 @@
-<<<<<<< HEAD
 __pycache__/
 *.pyc
 build/
 install/
 log/
-=======
 *.pt
 *_ncnn_model/
-__pycache__/
 .DS_Store
 venv/
->>>>>>> 63bf1c9
