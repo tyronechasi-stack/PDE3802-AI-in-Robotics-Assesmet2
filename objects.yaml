@@ -1,9 +1,11 @@
-frame: camera_optical_frame
-camera: {width: 640, height: 480, fx: 600.0, fy: 600.0, cx: 320.0, cy: 240.0}  # replace with your camera parameters
-tag_size: 0.05  # AprilTag side length in meters
-tags: {1: tissue_box, 2: notebook}  # map tag IDs to object labels
-coco:
-  # Known real-world dimensions (m) along bounding-box axis (h = height) for scale estimation
-  bottle:     {axis: h, size: 0.21}
-  cup:        {axis: h, size: 0.095}
-  cell phone: {axis: h, size: 0.15}
+camera:
+  calib_file: /root/ros2_ws/src/pde3802_pose/config/calib.npz
+aruco:
+  enabled: true
+  dictionary: DICT_5X5_100
+  marker_length_m: 0.050
+  markers:
+    0: tagged_box
+    1: tagged_book
+keypoint_model:
+  enabled: false
