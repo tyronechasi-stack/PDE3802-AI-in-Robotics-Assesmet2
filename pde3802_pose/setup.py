@@ -22,6 +22,7 @@ setup(
     entry_points={
         'console_scripts': [
             'object_pose_node = pde3802_pose.object_pose_node:main',
+            'circle_tf_node = pde3802_pose.circle_tf_node:main',
         ],
     },
 )
