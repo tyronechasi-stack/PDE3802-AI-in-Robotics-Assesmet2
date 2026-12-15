@@ -5,36 +5,51 @@ parent_frame: camera_optical_frame   # TF parent for every object
 smoothing_alpha: 0.6                 # 1.0 = no smoothing, 0.3 = very smooth (more lag)
 
 camera:
-  device: 1                         # /dev/video0
+  device: 0                          # /dev/video0
   width: 640
   height: 480                        # must match the calibration resolution
   fps: 15
   calib_file: /root/ros2_ws/src/pde3802_pose/config/calib.npz
 
+keypoint_model:
+  enabled: false
+  path: /root/ros2_ws/src/pde3802_pose/models/best_ncnn_model
+  imgsz: 416
+  conf: 0.5
+  kpt_conf: 0.5
+  max_reproj_px: 8.0
+  objects:
+    aiwa:
+      frame: aiwa
+      points:
+        - [0.000, 0.000, 0.000]  # k0
+        - [0.108, 0.000, 0.000]  # k1
+        - [0.108, 0.000, 0.033]  # k2
+        - [0.000, 0.000, 0.033]  # k3
+        - [0.000, 0.028, 0.033]  # k4
+        - [0.108, 0.028, 0.033]  # k5
+    card_box:
+      frame: card_box
+      points:
+        - [0.000, 0.000, 0.000]  # k0
+        - [0.070, 0.000, 0.000]  # k1
+        - [0.070, 0.000, 0.026]  # k2
+        - [0.000, 0.000, 0.026]  # k3
+        - [0.000, 0.027, 0.026]  # k4
+        - [0.070, 0.027, 0.026]  # k5
+    walkman:
+      frame: walkman
+      points:
+        - [0.018, 0.104, 0.000]  # k0 blue
+        - [0.016, 0.045, 0.000]  # k1 green
+        - [0.061, 0.107, 0.000]  # k2 yellow
+        - [0.093, 0.065, 0.000]  # k3 orange
+        - [0.100, 0.018, 0.000]  # k4 pink
+        - [0.112, 0.024, 0.000]  # k5 purple
 aruco:
   enabled: true
   dictionary: DICT_5X5_100
-  marker_length_m: 0.050             # measure the BLACK square of YOUR printed marker
-  markers:                           # marker id : TF frame name (must be unique)
+  marker_length_m: 0.060
+  markers:
     0: tagged_box
     1: tagged_book
-
-keypoint_model:
-  enabled: false                     # set true once you have a trained model (Lab 1)
-  path: /root/ros2_ws/src/pde3802_pose/models/best_ncnn_model
-  imgsz: 416                         # same as used for export
-  conf: 0.5                          # object confidence threshold
-  kpt_conf: 0.5                      # keypoint confidence threshold
-  max_reproj_px: 8.0                 # reject poses with a larger re-projection error
-  objects:
-    # class name exactly as in Roboflow : TF frame + 3D keypoints in the SAME
-    # order as your Roboflow skeleton (object frame, metres).
-    mug:
-      frame: mug
-      points:
-        - [0.000, 0.000, 0.000]
-        - [0.080, 0.000, 0.000]
-        - [0.080, 0.000, 0.095]
-        - [0.000, 0.000, 0.095]
-        - [0.040, 0.040, 0.095]
-        - [0.110, 0.000, 0.050]

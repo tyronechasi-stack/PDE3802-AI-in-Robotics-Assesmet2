@@ -1,0 +1,42 @@
+keypoint_model:
+  enabled: false
+  path: /root/ros2_ws/src/pde3802_pose/models/best_ncnn_model
+  imgsz: 416
+  conf: 0.5
+  kpt_conf: 0.5
+  max_reproj_px: 8.0
+  objects:
+    aiwa:
+      frame: aiwa
+      points:
+        - [0.000, 0.000, 0.000]  # k0
+        - [0.108, 0.000, 0.000]  # k1
+        - [0.108, 0.000, 0.033]  # k2
+        - [0.000, 0.000, 0.033]  # k3
+        - [0.000, 0.028, 0.033]  # k4
+        - [0.108, 0.028, 0.033]  # k5
+    card_box:
+      frame: card_box
+      points:
+        - [0.000, 0.000, 0.000]  # k0
+        - [0.070, 0.000, 0.000]  # k1
+        - [0.070, 0.000, 0.026]  # k2
+        - [0.000, 0.000, 0.026]  # k3
+        - [0.000, 0.027, 0.026]  # k4
+        - [0.070, 0.027, 0.026]  # k5
+    walkman:
+      frame: walkman
+      points:
+        - [0.018, 0.104, 0.000]  # k0 blue
+        - [0.016, 0.045, 0.000]  # k1 green
+        - [0.061, 0.107, 0.000]  # k2 yellow
+        - [0.093, 0.065, 0.000]  # k3 orange
+        - [0.100, 0.018, 0.000]  # k4 pink
+        - [0.112, 0.024, 0.000]  # k5 purple
+aruco:
+  enabled: true
+  dictionary: DICT_5X5_100
+  marker_length_m: 0.060
+  markers:
+    0: tagged_box
+    1: tagged_book
