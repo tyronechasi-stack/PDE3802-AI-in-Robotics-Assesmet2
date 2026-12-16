@@ -1,55 +1,56 @@
-# PDE3802 Assessment 2 - object configuration
-# All distances in METRES. Edit this file, not the Python code.
+# PDE3802 Assessment 2 - Group 06 - object configuration
+# All distances are in METRES. Edit this file, not the Python code.
 
-parent_frame: camera_optical_frame   # TF parent for every object
-smoothing_alpha: 0.6                 # 1.0 = no smoothing, 0.3 = very smooth (more lag)
+parent_frame: camera_optical_frame   # every object's position is measured from the camera
+smoothing_alpha: 0.4                 # 1.0 = no smoothing, 0.3 = very smooth but slower to react
 
 camera:
-  device: 0                          # /dev/video0
-  width: 640
-  height: 480                        # must match the calibration resolution
-  fps: 15
+  device: 0                          # /dev/video0 (the USB webcam)
+  width: 640                         # pixels
+  height: 480                        # pixels, must match the calibration resolution
+  fps: 15                            # pictures per second
   calib_file: /root/ros2_ws/src/pde3802_pose/config/calib.npz
 
 keypoint_model:
-  enabled: false
+  enabled: true                      # true = also look for the three untagged objects
   path: /root/ros2_ws/src/pde3802_pose/models/best_ncnn_model
-  imgsz: 416
-  conf: 0.5
-  kpt_conf: 0.5
-  max_reproj_px: 8.0
-  objects:
-    aiwa:
-      frame: aiwa
-      points:
-        - [0.000, 0.000, 0.000]  # k0
-        - [0.108, 0.000, 0.000]  # k1
-        - [0.108, 0.000, 0.033]  # k2
-        - [0.000, 0.000, 0.033]  # k3
-        - [0.000, 0.028, 0.033]  # k4
-        - [0.108, 0.028, 0.033]  # k5
+  imgsz: 416                         # must match the size the model was exported at
+  conf: 0.4                          # how sure it must be that an object is there (0 to 1)
+  kpt_conf: 0.3                      # how sure it must be about each point (0 to 1)
+  max_reproj_px: 14.0                 # reject a pose if its points miss by more than this (pixels)
+  objects:                           # names must match the Roboflow class names exactly
     card_box:
       frame: card_box
-      points:
-        - [0.000, 0.000, 0.000]  # k0
-        - [0.070, 0.000, 0.000]  # k1
-        - [0.070, 0.000, 0.026]  # k2
-        - [0.000, 0.000, 0.026]  # k3
-        - [0.000, 0.027, 0.026]  # k4
-        - [0.070, 0.027, 0.026]  # k5
+      points:                        # [x, y, z], always k0 to k5
+        - [0.0000, 0.0000, 0.0000]   # k0 front bottom-left corner
+        - [0.0950, 0.0000, 0.0000]   # k1 front bottom-right corner
+        - [0.0950, 0.0000, 0.0250]   # k2 front top-right corner (white sticker)
+        - [0.0000, 0.0000, 0.0250]   # k3 front top-left corner
+        - [0.0000, 0.0670, 0.0250]   # k4 back top-left corner
+        - [0.0950, 0.0670, 0.0250]   # k5 back top-right corner
+    tape:
+      frame: tape
+      points:                        # [x, y, z], always k0 to k5
+        - [0.0000, 0.0000, 0.0000]   # k0 green sticker
+        - [0.0157, -0.0002, 0.0001]   # k1 orange sticker
+        - [0.0852, 0.0000, 0.0000]   # k2 purple sticker
+        - [0.0840, 0.0408, 0.0000]   # k3 pink sticker (looks white in photos)
+        - [0.0632, 0.0531, -0.0255]   # k4 blue sticker (far side)
+        - [-0.0011, 0.0112, 0.0009]   # k5 white sticker by the cutter
     walkman:
       frame: walkman
-      points:
-        - [0.018, 0.104, 0.000]  # k0 blue
-        - [0.016, 0.045, 0.000]  # k1 green
-        - [0.061, 0.107, 0.000]  # k2 yellow
-        - [0.093, 0.065, 0.000]  # k3 orange
-        - [0.100, 0.018, 0.000]  # k4 pink
-        - [0.112, 0.024, 0.000]  # k5 purple
+      points:                        # [x, y, z], always k0 to k5
+        - [0.0000, 0.0000, 0.0000]   # k0 blue sticker
+        - [0.0009, 0.0517, 0.0007]   # k1 cream/yellow sticker
+        - [0.0457, 0.0649, -0.0001]   # k2 orange sticker
+        - [0.0897, 0.0437, -0.0001]   # k3 bright pink sticker
+        - [0.0638, 0.0092, -0.0033]   # k4 green sticker
+        - [0.0903, 0.0000, 0.0000]   # k5 pale sticker at the other end of the flat edge
+
 aruco:
-  enabled: true
-  dictionary: DICT_5X5_100
-  marker_length_m: 0.060
-  markers:
+  enabled: true                      # true = look for the printed tags
+  dictionary: DICT_5X5_100           # the family the printed tags come from
+  marker_length_m: 0.060             # width of the black square
+  markers:                           # tag number : name shown in RViz
     0: tagged_box
     1: tagged_book

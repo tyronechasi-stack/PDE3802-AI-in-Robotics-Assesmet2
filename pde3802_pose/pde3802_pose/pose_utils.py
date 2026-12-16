@@ -115,13 +115,28 @@ def solve_marker_pose(corners, marker_length, K, dist):
     return rvec, tvec, reprojection_error(obj, img, rvec, tvec, K, dist)
 
 
+def _fit_pose(obj, img, K, dist):
+    """Solve one pose from matching 3D and 2D points. Returns (rvec, tvec, err) or None."""
+    # SQPNP works for planar and non-planar point sets with >= 3 points.
+    ok, rvec, tvec = cv2.solvePnP(obj, img, K, dist, flags=cv2.SOLVEPNP_SQPNP)
+    if not ok:
+        return None
+    # Polish the result with Levenberg-Marquardt refinement.
+    rvec, tvec = cv2.solvePnPRefineLM(obj, img, K, dist, rvec, tvec)
+    if tvec[2, 0] <= 0:      # object behind the camera: impossible, reject
+        return None
+    return rvec, tvec, reprojection_error(obj, img, rvec, tvec, K, dist)
+
+
 def solve_keypoint_pose(model_pts, image_pts, kpt_conf, K, dist,
-                        min_conf=0.5, min_points=4):
+                        min_conf=0.5, min_points=4, good_err=4.0):
     """Pose of an object from detected 2D keypoints and its 3D keypoint model.
 
     model_pts : (N,3) 3D keypoints in the object frame, metres, SAME order as labelled.
     image_pts : (N,2) detected keypoints in pixels.
     kpt_conf  : (N,) confidence per keypoint, or None.
+    good_err  : if the pose misses by more than this (pixels), try again without
+                the single worst keypoint, so one bad dot cannot spoil the pose.
     Returns (rvec, tvec, reproj_err_px, n_used) or None.
     """
     model_pts = np.asarray(model_pts, dtype=np.float64).reshape(-1, 3)
@@ -137,15 +152,25 @@ def solve_keypoint_pose(model_pts, image_pts, kpt_conf, K, dist,
         return None
 
     obj, img = model_pts[keep], image_pts[keep]
-    # SQPNP works for planar and non-planar point sets with >= 3 points.
-    ok, rvec, tvec = cv2.solvePnP(obj, img, K, dist, flags=cv2.SOLVEPNP_SQPNP)
-    if not ok:
+    best = _fit_pose(obj, img, K, dist)
+    n_used = len(obj)
+
+    # Leave out each keypoint in turn and keep the version that fits best.
+    # At least 5 keypoints must remain: with only 4, almost any pose "fits",
+    # so a low error would no longer prove that the pose is right.
+    if len(obj) >= 6 and (best is None or best[2] > good_err):
+        for i in range(len(obj)):
+            others = np.arange(len(obj)) != i
+            trial = _fit_pose(obj[others], img[others], K, dist)
+            # It must be clearly better (under 60% of the error) to justify dropping a dot
+            if trial is not None and (best is None or trial[2] < 0.6 * best[2]
+                                      or (n_used < len(obj) and trial[2] < best[2])):
+                best, n_used = trial, len(obj) - 1
+
+    if best is None:
         return None
-    # Polish the result with Levenberg-Marquardt refinement.
-    rvec, tvec = cv2.solvePnPRefineLM(obj, img, K, dist, rvec, tvec)
-    if tvec[2, 0] <= 0:      # object behind the camera: impossible, reject
-        return None
-    return rvec, tvec, reprojection_error(obj, img, rvec, tvec, K, dist), int(keep.sum())
+    rvec, tvec, err = best
+    return rvec, tvec, err, n_used
 
 
 # ---------------------------------------------------------------------------

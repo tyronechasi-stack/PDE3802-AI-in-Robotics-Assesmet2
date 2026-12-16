@@ -88,6 +88,7 @@ class ObjectPoseNode(Node):
         self.image_pub = self.create_publisher(Image, 'object_pose/image', 1)
         self.alpha = float(self.cfg.get('smoothing_alpha', 1.0))   # 1.0 = no smoothing
         self.smoothers = {}
+        self.last_seen = {}          # object name -> time it was last detected (seconds)
 
         fps = float(cam.get('fps', 15))
         self.timer = self.create_timer(1.0 / fps, self.tick)
@@ -147,9 +148,17 @@ class ObjectPoseNode(Node):
             res = pu.solve_keypoint_pose(obj['points'], xy[i], None if kc is None else kc[i],
                                          self.K, self.dist, min_conf=self.kpt_min_conf)
             if res is None:
+                # Say why there is no frame, so problems are easy to diagnose
+                n_ok = len(xy[i]) if kc is None else int((kc[i] >= self.kpt_min_conf).sum())
+                self.get_logger().info(
+                    f'{name}: seen, but no pose ({n_ok} clear keypoints, 4 needed)',
+                    throttle_duration_sec=1.0)
                 continue
             rvec, tvec, err, n_used = res
             if err > self.max_reproj:   # pose does not explain the keypoints: reject it
+                self.get_logger().info(
+                    f'{name}: seen, but rejected (reproj={err:.1f}px, '
+                    f'limit {self.max_reproj:.1f}px)', throttle_duration_sec=1.0)
                 continue
             found.append((obj['frame'], rvec, tvec, err))
         return found
@@ -174,6 +183,12 @@ class ObjectPoseNode(Node):
             t = tvec.reshape(3)
             q = pu.rvec_to_quaternion(rvec)
             if self.alpha < 1.0:
+                # After a gap of more than 1 s, start smoothing afresh. Otherwise the
+                # frame would slide in from where the object was last seen.
+                now = self.get_clock().now().nanoseconds * 1e-9
+                if now - self.last_seen.get(name, 0.0) > 1.0:
+                    self.smoothers.pop(name, None)
+                self.last_seen[name] = now
                 sm = self.smoothers.setdefault(name, pu.PoseSmoother(self.alpha))
                 t, q = sm.update(t, q)
             transforms.append(self.make_transform(name, t, q, stamp))
