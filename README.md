@@ -2,19 +2,27 @@
 
 Estimate the 3D pose of five physical objects with a Raspberry Pi 4 and a USB webcam, publish one uniquely named TF frame per object relative to the camera, and show them live in RViz (ROS 2 Jazzy, running in Docker).
 
-> Fill in every `<TODO>` before submission, then delete this note.
+## Quick start
+
+On the Pi's own desktop, open a normal terminal (not inside the container) and run:
+
+```bash
+bash ~/ros2_ws/src/tools/start_demo.sh
+```
+
+This starts the detector and RViz with the saved layout. Press Ctrl+C to stop. On a new Pi, do [Install](#install) first.
 
 ## Contents
 
-1. What it is (#what-it-is)
-2. Repository layout (#repository-layout)
-3. Install(#install)
-4. How to run (#how-to-run)
-5. Expected outputs (#expected-outputs)
-6. Configuration (#configuration)
-7. Troubleshooting (#troubleshooting)
-8. Results (#results)
-9. Member responsibilities (#member-responsibilities)
+1. [What it is](#what-it-is)
+2. [Repository layout](#repository-layout)
+3. [Install](#install)
+4. [How to run](#how-to-run)
+5. [Expected outputs](#expected-outputs)
+6. [Configuration](#configuration)
+7. [Troubleshooting](#troubleshooting)
+8. [Results](#results)
+9. [Member responsibilities](#member-responsibilities)
 
 ## What it is
 
@@ -44,9 +52,9 @@ USB webcam (640x480, MJPG)
 ## Repository layout
 
 ```
-<TODO: replace with the output of `tree -L 3` from ~/ros2_ws/src>
 .
 ├── README.md
+├── docker/                          # Dockerfile and compose.yaml
 ├── docs/
 │   └── keypoints_<object>.md        # 3D keypoint tables, one per keypoint object
 ├── pde3802_pose/
@@ -54,7 +62,7 @@ USB webcam (640x480, MJPG)
 │   │   ├── objects.yaml             # ArUco and keypoint-model settings
 │   │   └── calib.npz                # camera calibration (640x480)
 │   ├── launch/pose_demo.launch.py   # one-command demo
-│   ├── models/best_ncnn_model/      # trained model (see Install, step 4)
+│   ├── models/best_ncnn_model/      # trained model (416 px, NCNN)
 │   ├── pde3802_pose/
 │   │   ├── object_pose_node.py      # detection + pose + TF
 │   │   ├── pose_utils.py
@@ -65,7 +73,7 @@ USB webcam (640x480, MJPG)
     ├── capture_local.py             # live-preview image capture
     ├── calibrate_camera.py
     ├── make_markers.py
-    ├── start_demo.sh                # starts detector + RViz (TODO: confirm contents)
+    ├── start_demo.sh                # one command: frees camera, starts detector + RViz
     └── kp_pnp_check.py              # offline pose check
 ```
 
@@ -81,36 +89,33 @@ sudo apt install -y git python3-opencv v4l-utils psmisc tree x11-xserver-utils n
 sudo usermod -aG docker $USER      # then log out and back in
 ```
 
-**2. Docker image (20–40 min)** — image `pde3802/ros:jazzy-vision` (ROS 2 Jazzy, RViz2, tf2, PyTorch CPU, OpenCV 4.11, NumPy < 2, ultralytics, ncnn)
+**2. Get the code** (do this before starting Docker, so the folder belongs to you and not to root)
 
 ```bash
+mkdir -p ~/ros2_ws && cd ~/ros2_ws
+git clone https://github.com/tyronechasi-stack/PDE3802-AI-in-Robotics-Assesmet2.git src
+```
+
+**3. Docker image (20–40 min)** — image `pde3802/ros:jazzy-vision` (ROS 2 Jazzy, RViz2, tf2, PyTorch CPU, OpenCV 4.11, NumPy < 2, ultralytics, ncnn)
+
+```bash
+mkdir -p ~/pde3802_docker && cp ~/ros2_ws/src/docker/* ~/pde3802_docker/
 cd ~/pde3802_docker
 docker compose build
 docker compose up -d
 ```
 
-**3. Workspace**
+**4. Build the ROS package** (should end with `1 package finished`)
 
 ```bash
-mkdir -p ~/ros2_ws/src && cd ~/ros2_ws/src
-git clone <TODO: group repo URL> .
-alias rosx='cd ~/pde3802_docker && docker compose exec ros bash'
-rosx                                   # opens a shell in the container
-cd /root/ros2_ws
-colcon build --symlink-install --packages-select pde3802_pose
-source install/setup.bash
+docker compose exec ros bash -c "source /opt/ros/jazzy/setup.bash && cd /root/ros2_ws && colcon build --symlink-install --packages-select pde3802_pose"
 ```
 
-**4. Model**
-
-Model weights are not stored in git (`*.pt` and `models/` are ignored).
-**TODO:** keep one option below and delete the other.
-- Download `model.zip` from `<TODO: Drive link>` and run `cd ~/ros2_ws/src/pde3802_pose/models && unzip ~/Downloads/model.zip`. `best_ncnn_model/` must exist afterwards.
-- *or* the `best_ncnn_model/` folder is committed under `pde3802_pose/models/`; nothing to do.
+The trained model is included in the repository under `pde3802_pose/models/best_ncnn_model/`, so there is nothing to download.
 
 **5. Calibration**
 
-`pde3802_pose/config/calib.npz` is committed and was made at 640×480. To redo it (use a printed chessboard; our board is `<TODO>` inner corners, `<TODO>` m squares):
+`pde3802_pose/config/calib.npz` is committed and was made at 640×480. To redo it with a printed chessboard (change the numbers to match your board: inner corners across, inner corners down, and square size in metres):
 
 ```bash
 cd ~/ros2_ws/src/tools
@@ -129,35 +134,36 @@ Calibration must match the capture resolution (640×480); otherwise z is off by 
 
 Run on the Pi's own desktop, not over SSH.
 
-**Shortcut:** `bash ~/ros2_ws/src/tools/start_demo.sh` starts the detector and RViz with the saved layout. **TODO:** say exactly what the script does (for example xhost, docker compose up, launch).
-
-**One command (recommended)**
+**One command (recommended)**, from a normal Pi terminal:
 
 ```bash
-# Pi terminal (after every reboot)
-xhost +local:
-
-# Pi terminal: open the container
-cd ~/pde3802_docker && docker compose exec ros bash
-
-# Container
-cd /root/ros2_ws && source install/setup.bash
-ros2 launch pde3802_pose pose_demo.launch.py              # node + RViz with saved layout
-ros2 launch pde3802_pose pose_demo.launch.py rviz:=false  # node only
+bash ~/ros2_ws/src/tools/start_demo.sh               # detector + RViz with saved layout
+bash ~/ros2_ws/src/tools/start_demo.sh rviz:=false   # detector only
 ```
 
-**Step by step**
+The script:
+
+1. restarts the container, which stops any old program still using the camera
+2. finds the webcam's number and writes it to `objects.yaml`
+3. lets the container open windows on the Pi's screen, and keeps renewing that permission while RViz starts
+4. runs `ros2 launch pde3802_pose pose_demo.launch.py`
+
+**Step by step**, without the script:
 
 ```bash
-# Container, terminal 1
+# Pi, terminal 1: open the container
+cd ~/pde3802_docker && docker compose exec ros bash
+# now inside the container:
+source /root/ros2_ws/install/setup.bash
 ros2 run pde3802_pose object_pose_node
 
-# Pi, terminal 2
-cd ~/pde3802_docker && docker compose exec ros rviz2
-#   Fixed Frame: camera_link (or camera_optical_frame)
-#   Add -> TF (Show Names on, Frame Timeout 2)
-#   Add -> By topic -> /object_pose/image -> Image
+# Pi, terminal 2: open RViz
+xhost +local:
+cd ~/pde3802_docker
+docker compose exec ros bash -c "source /opt/ros/jazzy/setup.bash && rviz2 -d /root/ros2_ws/src/pde3802_pose/rviz/pose_demo.rviz"
 ```
+
+The commands below run inside the container.
 
 **Check a pose from the command line**
 
@@ -167,7 +173,7 @@ ros2 topic echo /tf --once
 ros2 topic hz /tf
 ```
 
-**TF test node (two frames circling the camera)**
+**TF test node (two frames circling in front of the camera)**
 
 ```bash
 ros2 run pde3802_pose circle_tf_node      # shows fake_object and fake_object_2 at ~20 Hz
@@ -190,19 +196,40 @@ Only one program can use the camera at a time. Stop the node before capturing.
 | Show marker 0 / marker 1 | Frames `tagged_box` / `tagged_book` appear in RViz and `tf2_echo` prints translation (m) and a quaternion |
 | Marker at 0.40 m | `z` within ±0.02 m |
 | Move marker right, then away | `x` increases, then `z` increases |
-| Show a keypoint object | A frame with the object's class name appears; yellow keypoints and red reprojected circles overlay in the Image display |
+| Show a keypoint object | A frame with the object's class name appears; the Image display shows yellow keypoints, the object's axes, its name and its distance |
 | Show 2–3 objects | One frame per object at the same time |
 | Cover an object | Its frame fades after about 2 s |
 | `ros2 topic hz /tf` | Steady rate while objects are visible |
 
-Screenshots:
-
-**TODO:** add your images to `docs/screenshots/` and link them, for example:
+**Both tagged objects in RViz, each with its own frame:**
 
 ![RViz with tagged_box and tagged_book](docs/screenshots/aruco_rviz.png)
-![RViz with keypoint objects](docs/screenshots/keypoint_rviz.png)
-![TF tree from view_frames](docs/screenshots/frames.png)
-![Image display overlay](docs/screenshots/image_overlay.png)
+
+**The three keypoint objects** (validation photo: yellow dots are the predicted keypoints, axes show the pose):
+
+![Walkman, tape and card box with keypoints and axes](docs/screenshots/keypoint_validation.png)
+
+**TF test node:** two frames circling in front of the camera, published at about 20 Hz:
+
+![RViz with fake_object and fake_object_2](docs/screenshots/circle_test_rviz.png)
+
+![ros2 topic hz showing about 20 Hz](docs/screenshots/tf_rate.png)
+
+**`tf2_echo`** reading back a fixed test frame at (0.1, 0, 0.5) m, turned 45°:
+
+![tf2_echo output](docs/screenshots/tf2_echo.png)
+
+**TF tree:**
+
+```
+camera_link
+└── camera_optical_frame
+    ├── tagged_box
+    ├── tagged_book
+    ├── card_box
+    ├── tape
+    └── walkman
+```
 
 ## Configuration
 
@@ -215,8 +242,9 @@ All settings are in `pde3802_pose/config/objects.yaml`.
 | `aruco.markers` | Marker id → frame name |
 | `keypoint_model.enabled` | Turn the keypoint detector on/off |
 | `keypoint_model.path`, `imgsz` | Model folder and input size (416) |
-| `conf`, `kpt_conf` | Object and keypoint confidence thresholds (0.5) |
-| `max_reproj_px` | Reject poses with larger reprojection error (14 px in our final run; TODO confirm in `objects.yaml`) |
+| `conf`, `kpt_conf` | Confidence thresholds for objects (0.4) and keypoints (0.3) |
+| `smoothing_alpha` | 1.0 = no smoothing, smaller = smoother but slower to react (0.4) |
+| `max_reproj_px` | Reject poses with larger reprojection error (14) |
 | `objects.<class>.points` | Six 3D keypoints in metres, in skeleton order k0–k5 (see `docs/keypoints_<object>.md`) |
 
 Class names must match the Roboflow class names exactly, and point order must match the labelled skeleton.
@@ -228,8 +256,8 @@ Class names must match the Roboflow class names exactly, and point order must ma
 | Cannot open camera | `sudo fuser -v /dev/video0`, stop that program, or `docker compose restart ros` |
 | Capture window does not appear | `QT_QPA_PLATFORM=xcb python3 capture_local.py ...`; run from a terminal on the desktop, not SSH |
 | `service "ros" is not running` | `cd ~/pde3802_docker && docker compose up -d` |
-| RViz: could not connect to display | Run `xhost +local:` on the Pi desktop; if `ls /tmp/.X11-unix` shows `X1`, set `DISPLAY=:1` in `compose.yaml` |
-| RViz black window / OpenGL errors | `docker compose exec -e LIBGL_ALWAYS_SOFTWARE=1 ros rviz2` |
+| RViz: could not connect to display | Use `start_demo.sh`, or run `xhost +local:` on the Pi desktop just before opening RViz (the permission can be lost when no window is open); if `ls /tmp/.X11-unix` shows `X1`, set `DISPLAY=:1` in `compose.yaml` |
+| RViz black window / OpenGL errors | Add `-e LIBGL_ALWAYS_SOFTWARE=1` after `docker compose exec` |
 | `Fixed Frame [map] does not exist` | Set it to `camera_optical_frame` or `camera_link` |
 | `No transform from [tagged_box]` | Node not running, marker not seen, or misspelt name: `ros2 topic echo /tf --once` |
 | Nothing in RViz from the node | `printenv ROS_DOMAIN_ID` must be `6` in every terminal |
@@ -242,13 +270,11 @@ Class names must match the Roboflow class names exactly, and point order must ma
 | `class X not in config` | Class name in `objects.yaml` differs from Roboflow |
 | Pose flips 90°/180° | Point order or object symmetry; check with `tools/kp_pnp_check.py` |
 | Object seen but no frame | Lower `kpt_conf` or raise `max_reproj_px` |
-| Jitter | Increase smoothing (`smoothing_alpha: 0.4`), improve lighting |
-| Low frame rate | `image_scale: 0.25`, `imgsz: 320` (re-export), close the Image display and Chromium |
+| Jitter | Lower `smoothing_alpha` (for example 0.3), improve lighting |
+| Low frame rate or flickering | Cool the Pi, close Chromium and the Image display. 320 px is faster, but the tape stops working |
 | `permission denied` on docker | `sudo usermod -aG docker $USER`, then reboot |
 
 ## Results
-
-**Calibration:** RMS `<TODO>` px, fx `<TODO>`, fy `<TODO>`, cx `<TODO>`, cy `<TODO>`, 640×480, `<TODO>` images used.
 
 **Keypoint model** (YOLO11n-pose, pretrained start, 150 epochs gentle scoring then 400 epochs strict keypoint scoring, batch 16, rotation up to 90°, no flip; exported to NCNN and run at 416 px):
 
@@ -263,24 +289,25 @@ Pose mAP50 uses the default loose keypoint scoring; with stricter scoring (OKS s
 
 **Dataset:** 193 of our own photos taken with the demo camera (135 train / 39 validation / 19 test, about 70/20/10), on blue cloth and wood, including 11 empty-background photos and 46 photos with two or three objects. Labels per class: card_box 79, tape 87 (78 with usable points), walkman 84. Augmentation is applied during training by YOLO (rotation, scale, colour, mosaic); Roboflow added none. Flip is disabled because flipping swaps left and right keypoints and breaks the skeleton order.
 
-**Accuracy** (ruler from camera to object, z read from `tf2_echo`). Reprojection error is the median; FPS is the full demo (416 px NCNN model, RViz open) on a Raspberry Pi 4 (0.75 s per picture). For reference, the 640 px model ran at 0.7 FPS with RViz open and 2.6 FPS for the model alone with RViz closed:
+**Pose fit:** reprojection error is how far the calculated pose misses the detected points (median, in pixels).
 
-| Object | z error at 0.3 m | z error at 0.5 m | z error at 0.7 m | Reprojection error (px) | FPS |
-|---|---|---|---|---|---|
-| tagged_box | `<TODO>` | `<TODO>` | `<TODO>` | 0.4 (7 live readings) | 1.3 |
-| tagged_book | `<TODO>` | `<TODO>` | `<TODO>` | 0.4 (18 live readings) | 1.3 |
-| card_box | `<TODO>` | `<TODO>` | `<TODO>` | 3.0 (21 photos) | 1.3 |
-| tape | `<TODO>` | `<TODO>` | `<TODO>` | 2.2 (20 of 26 photos accepted) | 1.3 |
-| walkman | `<TODO>` | `<TODO>` | `<TODO>` | 2.8 (24 photos) | 1.3 |
+| Object | Measured on | Reprojection error |
+|---|---|---|
+| tagged_box | 7 live readings | 0.4 px |
+| tagged_book | 18 live readings | 0.4 px |
+| card_box | 21 photos | 3.0 px |
+| tape | 20 of 26 photos (6 rejected) | 2.2 px |
+| walkman | 24 photos | 2.8 px |
 
-**Backgrounds tested** (successful detections out of trials):
+**Speed on the Raspberry Pi 4:**
 
-| Background | Result |
+| Test | Speed |
 |---|---|
-| Desk | `<TODO>`/`<TODO>` |
-| Cloth | `<TODO>`/`<TODO>` |
+| 640 px model alone, RViz and remote desktop open | 0.7 FPS |
+| 640 px model alone, RViz closed | 2.6 FPS |
+| 416 px model, full demo with RViz open (what we use) | 1.3 FPS |
 
-**Multiple objects at once:** `<TODO>` (for example, 3 frames shown simultaneously).
+**Live checks:** moving a tag right increased x (0.070 to 0.092 m) and moving it away increased z (0.517 to 0.681 m). Both tags were tracked at the same time, and a covered tag faded in about 2 s.
 
 **Failure cases and what we changed:**
 
@@ -292,7 +319,7 @@ Pose mAP50 uses the default loose keypoint scoring; with stricter scoring (OKS s
 | Flickering frames (Pi 4 hot, 1.37 s per picture) | 640 to 416 px, cooling | All five objects detected in the live demo |
 | Glare on the clear tape | Plain dark background, no direct light | Still the weakest object |
 
-**Known limitations:** keypoint objects are less accurate than tagged ones; about 80 labels per object is a small dataset; glare and background affect the clear tape; the side with the stickers must face the camera; 1.3 FPS is too slow for fast movement.
+**Known limitations:** we did not record a full distance-error table against a ruler; keypoint objects are less accurate than tagged ones; about 80 labels per object is a small dataset; glare and background affect the clear tape; the side with the stickers must face the camera; 1.3 FPS is too slow for fast movement.
 
 ## Member responsibilities
 
@@ -301,10 +328,9 @@ Commit history shows each member's work (`git log --author`).
 | Member | Student ID | Responsibilities |
 |---|---|---|
 | Aisha Marire | M00992809 | Prepare the Pi desktop, Docker image, Repo and workspace, Capture the dataset, Deploy the model|
-| Tyrone Chasi | `<TODO>` | Markers and calibration, ROS 2, TF and ArUco in RViz, 3D model, Roboflow, training, One-command demo |
-
-`<TODO: add a row for every other group member, and make sure the rows match the contribution slide and the git history>`
+| Tyrone Chasi | M01017571 | Markers and calibration, ROS 2, TF and ArUco in RViz, 3D model, Roboflow, training, One-command demo |
 
 ## Licence and credits
 
-Built on ROS 2 Jazzy, OpenCV, Ultralytics YOLO11, Roboflow (annotation) and ncnn. Module: PDE3802 Artificial Intelligence in Robotics, Middlesex University.
+Built on the PDE3802 Week 11 starter package (`pde3802_pose` and tools), ROS 2 Jazzy, OpenCV, Ultralytics YOLO11, Roboflow (annotation) and ncnn. Module: PDE3802 Artificial Intelligence in Robotics, Middlesex University.
+
