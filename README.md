@@ -2,6 +2,8 @@
 
 Estimate the 3D pose of five physical objects with a Raspberry Pi 4 and a USB webcam, publish one uniquely named TF frame per object relative to the camera, and show them live in RViz (ROS 2 Jazzy, running in Docker).
 
+Video demo & presentation slides: https://drive.google.com/drive/folders/1u35Dm0kTvYccVsVS5OOc48XvEKlUmkW2?usp=share_link
+
 ## Quick start
 
 On the Pi's own desktop, open a normal terminal (not inside the container) and run:
